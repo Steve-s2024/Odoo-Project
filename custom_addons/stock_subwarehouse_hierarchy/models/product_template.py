@@ -530,17 +530,34 @@ class ProductTemplate(models.Model):
             ("size", "Size" if is_english else "尺码"),
             ("flex", "Flex" if is_english else "硬度"),
         ]
+        has_flex = any(
+            self._normalize_website_mapping_flex(row["values"].get("flex"))
+            for row in rows
+        )
+        # Only offer flexes and sizes this colour (and flex) is really made in;
+        # combinations that were never produced are left out, not greyed out.
+        current_values = self._get_shop_variant_display_values(is_english=is_english)
+        same_color_rows = [
+            row for row in rows
+            if row["values"].get("type_color") == current_values.get("type_color")
+        ] or rows
+        same_color_flex_rows = [
+            row for row in same_color_rows
+            if not has_flex or row["values"].get("flex") == current_values.get("flex")
+        ] or same_color_rows
+        rows_by_key = {
+            "type_color": rows,
+            "flex": same_color_rows,
+            "size": same_color_flex_rows,
+        }
         groups = []
         for key, label in option_specs:
-            if key == "flex" and not any(
-                self._normalize_website_mapping_flex(row["values"].get(key))
-                for row in rows
-            ):
+            if key == "flex" and not has_flex:
                 continue
             values = []
             seen_values = set()
             image_products = {}
-            for row in rows:
+            for row in rows_by_key[key]:
                 value = row["values"].get(key) or "未识别"
                 if value in seen_values:
                     current_image_product = image_products.get(value)

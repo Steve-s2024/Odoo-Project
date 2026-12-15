@@ -1223,10 +1223,27 @@
                             });
                         }
 
-                        function findVariantForTypeColor() {
+                        function sizeNumber(value) {
+                            const match = String(value || "").replace(",", ".").match(/\d+(?:\.\d+)?/);
+                            return match ? parseFloat(match[0]) : NaN;
+                        }
+
+                        function findVariantForTypeColor(keepFlex) {
+                            // A colour or flex may not be made in the current size (or flex):
+                            // go to the same colour (and flex), nearest size.
                             const typeColor = selectedValue("type_color");
-                            const variants = Array.from(root.querySelectorAll(".o_shop_group_variant_map [data-product-id]"));
-                            return findSelectedVariant() || variants.find((entry) => entry.dataset.typeColor === typeColor);
+                            const flex = selectedValue("flex");
+                            const size = sizeNumber(selectedValue("size"));
+                            const variants = Array.from(root.querySelectorAll(".o_shop_group_variant_map [data-product-id]"))
+                                .filter((entry) => entry.dataset.typeColor === typeColor);
+                            const sameFlex = variants.filter((entry) => entry.dataset.flex === flex);
+                            const candidates = sameFlex.length || keepFlex ? sameFlex : variants;
+                            const nearest = candidates.slice().sort((a, b) => {
+                                const da = Math.abs(sizeNumber(a.dataset.size) - size);
+                                const db = Math.abs(sizeNumber(b.dataset.size) - size);
+                                return (isNaN(da) ? 1e9 : da) - (isNaN(db) ? 1e9 : db);
+                            })[0];
+                            return findSelectedVariant() || nearest || variants[0];
                         }
 
                         function currentPageVariant() {
@@ -1280,8 +1297,8 @@
                         }
 
                         function refreshSelection(redirect, changedKey, changedInput) {
-                            const variant = changedKey === "type_color"
-                                ? findVariantForTypeColor()
+                            const variant = changedKey === "type_color" || changedKey === "flex"
+                                ? findVariantForTypeColor(changedKey === "flex")
                                 : findSelectedVariant();
                             if (!variant) {
                                 setCartAvailability(false);
