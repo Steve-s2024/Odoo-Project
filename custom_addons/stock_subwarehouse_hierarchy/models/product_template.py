@@ -557,7 +557,14 @@ class ProductTemplate(models.Model):
             values = []
             seen_values = set()
             image_products = {}
-            for row in rows_by_key[key]:
+            key_rows = rows_by_key[key]
+            if key == "type_color" and has_flex:
+                # Swatches show the design of the flex being viewed (designs differ by flex).
+                key_rows = sorted(
+                    key_rows,
+                    key=lambda row: row["values"].get("flex") != current_values.get("flex"),
+                )
+            for row in key_rows:
                 value = row["values"].get(key) or "未识别"
                 if value in seen_values:
                     current_image_product = image_products.get(value)
